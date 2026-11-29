@@ -74,6 +74,8 @@ task touches. A line in _italics_ means part of that entry no longer holds.
 - 2026-09-23 · Archive takes a tab's notes with it, stamped with the tab's own time
 - 2026-10-20 · A note moves by being dropped on a tab, and undo writes back the exact tab it named
 - 2026-10-22 · A project's emoji is an OpenMoji code point, served by Rogers itself
+- _2026-11-29 · A reminder is shown by an open Rogers window, which claims it first_ (a window that may not notify, and the refusal to save there: replaced by the entry below)
+- 2026-11-29 · A shown reminder stays as a card in every window until it is closed
 
 ---
 
@@ -775,3 +777,90 @@ named the same way could replace this one without touching a row. Skin tones
 can come back by adding the variants to the index. A long Hebrew name wraps and
 keeps to the right, so its first line can sit apart from an emoji on the left.
 Revisit if Rotem wants the credit on screen, skin tones, or a lighter set.
+
+## 2026-11-29 · A reminder is shown by an open Rogers window, which claims it first
+
+### Context
+Rotem asked for a reminder on a note: a calendar button on the note page, a
+small window asking for a date and a time, and a Windows notification showing
+the note's title. He ruled out the heavy route himself: keep it simple, he
+makes sure Rogers is open.
+
+### Options
+1. Push from the Worker: fires with Rogers closed, needs a push subscription,
+   keys, a scheduled job and a service worker that handles it.
+2. A Tauri shell with native notifications: the desktop track, not built.
+3. The open window shows it: the browser's own notification, which Windows
+   draws as its own toast for the installed app and for a plain tab alike.
+
+### Decision
+Option 3, on Rotem's "keep it simple". The time is one nullable column on the
+note, `remind_at`, set and removed through the note's own PATCH and the note's
+own saver. Every open window keeps the list of waiting reminders and a timer
+on the nearest. Showing one is a claim: the window asks the Worker to clear
+the reminder at the exact time it knows, and only the window told `fired`
+shows it, with the note's words as the Worker has them at that moment.
+Calls made by the assistant inside that, each small: a reminder that came due
+with every window closed is shown late on the next open, not dropped; a note
+with no title shows its first line; a window that may not notify claims
+nothing, and the small window refuses to save there and says why; the time is
+entered and shown in the computer's own clock and stored in UTC.
+
+### Consequences
+Nothing fires while Rogers is closed, and nothing fires while the monthly
+login has lapsed, until he signs in again. Two open windows show one
+notification between them, and a reload cannot show one twice. A window left
+hidden for long can be late, at worst about a minute, since a browser slows
+the timers of a hidden page; the half-minute watch catches a computer that
+slept through its timer. The claim does not touch `updated_at`:
+a reminder going off is not an edit. Clicking the notification does only what
+the browser does by default. Phones take the service worker fallback in
+`lib/reminders.ts`, which nobody has run on a phone. Revisit with option 1 if
+reminders must arrive with Rogers closed.
+
+## 2026-11-29 · A shown reminder stays as a card in every window until it is closed
+
+### Context
+Rotem asked for notifications inside Rogers as well: small cards that slide in
+from the right on whatever screen is open, stacked one above the other, staying
+until he closes them. The earlier decision of the same day made a reminder
+something the operating system shows once and forgets.
+
+### Options
+1. Cards kept in the window's memory: a reload clears them.
+2. Cards kept in the browser's storage: they survive a reload in that browser
+   and no other browser or device ever sees them.
+3. Cards saved with the note, in a second nullable column: every window draws
+   them from the Worker, and one close closes them everywhere.
+
+### Decision
+Option 3, by Rotem, with two more of his calls from the same question panel: a
+click on a card opens its note, and a browser that blocks notifications can
+still save a reminder. A reminder is now in exactly one of two places, waiting
+in `remind_at` or shown in `reminded_at`, and one statement moves it across.
+
+This replaces one part of "A reminder is shown by an open Rogers window, which
+claims it first": a window that may not notify no longer claims nothing, and
+the reminder window no longer refuses to save there. Any window claims, since
+the card needs no permission; one that cannot draw the system's notification
+waits three seconds first, so a window that can gets there before it.
+
+Calls made by the assistant inside that: the stack sits in the bottom right
+corner, since he named the right side only, with the newest lowest; a note has
+one card, its latest showing; a card already up when a window opens does not
+slide in; a close takes effect at once and the card returns if the close never
+reached the Worker; the stack sits under the error toast.
+
+### Consequences
+A card is a link out of whatever screen is open, the note editor included, the
+first such link the editor ever had. So it leaves through `lib/leave.ts`, which
+runs the same work as the back arrow, and the note page refuses to draw one
+note's answer under another note's address. Any later link drawn outside the
+screens must call `beforeLeaving` too. A card closed in one window leaves
+another on that window's next read, at once when it comes back into view and
+within five minutes otherwise. The cards cover the bottom right of every
+screen, the new-project tile on Home among it, and the error toast overlaps the
+lowest card on a mid-width window. In a browser that blocks notifications a
+card arrives three seconds after its time. Revisit the corner if the cards get
+in the way, and option 1 of the earlier decision if reminders must arrive with
+Rogers closed.

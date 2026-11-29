@@ -91,8 +91,60 @@ export type Note = {
 	body: string;
 	images: string[];
 	pinnedAt: string | null;
+	/** When its reminder is due, an ISO timestamp. Null means it has none. */
+	remindAt: string | null;
 	createdAt: string;
 	updatedAt: string;
+};
+
+/**
+ * A reminder still waiting to be shown, on the list every open window keeps.
+ *
+ * Only the note and the moment, never the note's words: the notification takes
+ * the words the Worker answers with when the reminder is claimed, so a title
+ * edited since the list was read is the title shown.
+ */
+export type Reminder = {
+	/** The note's id. */
+	id: string;
+	remindAt: string;
+};
+
+/**
+ * What claiming a due reminder answers.
+ *
+ * `fired` is true for exactly one caller: the Worker clears the reminder only
+ * if it still stands at the time the caller named, so two open windows cannot
+ * both show it, and a reminder moved to another time meanwhile is left alone.
+ * The words are the note's current ones; empty strings when `fired` is false.
+ */
+export type FiredReminder = {
+	fired: boolean;
+	title: string;
+	/** The start of the body, for a note that has no title to show. */
+	preview: string;
+	/** The moment it was shown, which is what its card is known by. */
+	remindedAt: string;
+};
+
+/**
+ * A reminder that was shown and not closed yet: one card, in every window.
+ *
+ * The card is known by the note and the moment together, so closing one that
+ * a window still holds from an earlier showing cannot close a newer one.
+ */
+export type ShownReminder = {
+	/** The note's id. */
+	id: string;
+	title: string;
+	/** The start of the body, for a note that has no title to show. */
+	preview: string;
+	remindedAt: string;
+};
+
+/** What closing a card answers: false when it was already closed elsewhere. */
+export type DismissedReminder = {
+	dismissed: boolean;
 };
 
 /* ---------------------------------------------------------------- writing */
@@ -179,6 +231,21 @@ export type UpdateNoteBody = {
 	 * note that sat in Main while still naming its removed tab.
 	 */
 	tabId?: string | null;
+	/**
+	 * When to remind, an ISO timestamp. Null takes the reminder away. Like the
+	 * pin and the mark, it never touches the title, the body or the pictures.
+	 */
+	remindAt?: string | null;
+};
+
+/** Which moment a window is claiming: the time the reminder stood at for it. */
+export type FireReminderBody = {
+	remindAt: string;
+};
+
+/** Which card is being closed: the moment it was shown. */
+export type DismissReminderBody = {
+	remindedAt: string;
 };
 
 /**

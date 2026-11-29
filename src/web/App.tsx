@@ -13,9 +13,11 @@ import { useEffect } from "react";
 import { BrowserRouter, HashRouter, Link, Route, Routes } from "react-router";
 import { usePathRouting } from "./platform/platform";
 import { backfillThumbnails } from "./lib/upload";
+import { startReminders } from "./lib/reminders";
 import { Home } from "./pages/Home";
 import { Project } from "./pages/Project";
 import { Note } from "./pages/Note";
+import { ReminderCards } from "./components/ReminderCards";
 
 const Router = usePathRouting ? BrowserRouter : HashRouter;
 
@@ -30,6 +32,10 @@ function App() {
 		return () => window.clearTimeout(timer);
 	}, []);
 
+	/* The reminders' clock runs for as long as any screen is open, so a note's
+	   reminder shows whichever screen Rogers happens to be on. */
+	useEffect(() => startReminders(), []);
+
 	return (
 		<Router>
 			<div className="min-h-screen bg-bg text-text">
@@ -39,6 +45,8 @@ function App() {
 					<Route path="/n/:id" element={<Note />} />
 					<Route path="*" element={<NotFound />} />
 				</Routes>
+				{/* Outside the screens, so the cards stay put while the screens change. */}
+				<ReminderCards />
 			</div>
 		</Router>
 	);

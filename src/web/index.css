@@ -79,6 +79,15 @@ body {
 	unicode-bidi: plaintext;
 }
 
+/* A reminder card arriving: it slides in from the right edge to where it sits.
+   The card asks for it behind a reduced-motion gate of its own, so with motion
+   off the card is simply there. */
+@keyframes card-in {
+	from {
+		transform: translateX(calc(100% + 16px));
+	}
+}
+
 /* One focus ring for the whole app, visible against every surface. */
 :focus-visible {
 	outline: 2px solid var(--color-accent);

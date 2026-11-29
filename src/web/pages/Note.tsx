@@ -23,12 +23,23 @@ import { ImageStrip } from "../components/ImageStrip";
 import { ACCEPT_ATTRIBUTE, imageFiles, uploadImage } from "../lib/upload";
 import { Menu } from "../components/Menu";
 import { Toast } from "../components/Feedback";
+import { CalendarIcon, ImageIcon, PinIcon } from "../components/Icons";
+import { ReminderDialog } from "../components/ReminderDialog";
+import { onReminderEnded, refreshReminders } from "../lib/reminders";
+import { onLeaving } from "../lib/leave";
 
 export function Note() {
 	const { id } = useParams<{ id: string }>();
 	const note = useApi<NoteType>(id === undefined ? null : `/api/notes/${id}`);
 
-	if (note.loading) {
+	/* The answer drawn has to be this address's own. Stepping from one note
+	   straight to another, which a reminder card does, leaves the last note's
+	   answer in hand for a moment, and for good if the new note is gone.
+	   Drawing it would put one note's editor under another note's address. */
+	const data = note.data !== null && note.data.id === id ? note.data : null;
+	const stale = data === null && note.data !== null && note.error === null;
+
+	if (note.loading || stale) {
 		return (
 			<>
 				<TopBar backTo="/" title="" />
@@ -37,7 +48,7 @@ export function Note() {
 		);
 	}
 
-	if (note.data === null || id === undefined) {
+	if (data === null || id === undefined) {
 		return (
 			<>
 				<TopBar backTo="/" title="Rogers" />
@@ -50,7 +61,7 @@ export function Note() {
 	}
 
 	/* Keyed by id so a different note gets a fresh editor, never leftover state. */
-	return <Editor key={id} note={note.data} />;
+	return <Editor key={id} note={data} />;
 }
 
 function Editor({ note }: { note: NoteType }) {
@@ -68,6 +79,8 @@ function Editor({ note }: { note: NoteType }) {
 	const [body, setBody] = useState(note.body);
 	const [pinned, setPinned] = useState(note.pinnedAt !== null);
 	const [images, setImages] = useState<string[]>(note.images);
+	const [remindAt, setRemindAt] = useState<string | null>(note.remindAt);
+	const [reminding, setReminding] = useState(false);
 	const [status, setStatus] = useState<SaveStatus>("idle");
 	const [uploading, setUploading] = useState(0);
 	const [uploadError, setUploadError] = useState<string | null>(null);
@@ -92,6 +105,7 @@ function Editor({ note }: { note: NoteType }) {
 			setBody(patch.body);
 		}
 		if (patch.pinned !== undefined) setPinned(patch.pinned);
+		if (patch.remindAt !== undefined) setRemindAt(patch.remindAt);
 		if (patch.images !== undefined) {
 			latest.current.images = patch.images;
 			setImages(patch.images);
@@ -148,6 +162,28 @@ function Editor({ note }: { note: NoteType }) {
 		void flush();
 	}
 
+	/* A reminder is a decision too. It goes out at once, through the same saver
+	   as the text, so the title just typed is on the server before the reminder
+	   that will show it; then the app's clock reads the list again. Null takes
+	   the reminder away. */
+	function setReminder(when: string | null) {
+		setReminding(false);
+		change({ remindAt: when });
+		void Promise.resolve(flush()).then(refreshReminders);
+	}
+
+	/* The clock found this note's reminder over, shown here or in another
+	   window: the button goes back to rest. Only if it still shows that exact
+	   time, so a newer one set a moment ago is left alone. Nothing is saved
+	   here; the Worker already cleared it. */
+	useEffect(
+		() =>
+			onReminderEnded((noteId, endedAt) => {
+				if (noteId === note.id) setRemindAt((current) => (current === endedAt ? null : current));
+			}),
+		[note.id],
+	);
+
 	/* Archive from the menu: nothing to save any more, put it away and leave. */
 	async function archive() {
 		saver.current?.dispose();
@@ -199,14 +235,19 @@ function Editor({ note }: { note: NoteType }) {
 		return () => document.removeEventListener("mousedown", onDown);
 	});
 
-	/* Back: let the pictures land, save, discard an empty note, then go. */
-	async function goBack() {
+	/* Before this note is left: let the pictures land, save, discard an empty
+	   note. Back does this and then goes.
+
+	   A note with a reminder waiting is never empty, whatever else it lacks:
+	   discarding it would take the reminder with it, and nothing would say so. */
+	async function settle() {
 		await Promise.all(uploads.current);
 		await flush();
 		const empty =
 			latest.current.title.trim() === "" &&
 			latest.current.body.trim() === "" &&
-			latest.current.images.length === 0;
+			latest.current.images.length === 0 &&
+			remindAt === null;
 		if (empty) {
 			try {
 				await apiFetch<NoteType>(`/api/notes/${note.id}`, { method: "DELETE" });
@@ -214,8 +255,16 @@ function Editor({ note }: { note: NoteType }) {
 				/* An empty note left behind is invisible; nothing is lost. */
 			}
 		}
+	}
+
+	async function goBack() {
+		await settle();
 		void navigate(backTo);
 	}
+
+	/* A link that lives outside this page, a reminder card, leaves through the
+	   same work as the back arrow: it calls this before it navigates. */
+	useEffect(() => onLeaving(settle));
 
 	/* The saver lives exactly as long as the mounted editor. It is created here
 	   rather than during render because React's development mode runs this
@@ -237,6 +286,12 @@ function Editor({ note }: { note: NoteType }) {
 		if (parked !== null) {
 			try {
 				const patch = JSON.parse(parked) as UpdateNoteBody;
+				/* A parked reminder whose time has passed is not put back. If its
+				   save did land, it has been shown already, and sending it again
+				   would show it twice. The text parked beside it is restored. */
+				if (typeof patch.remindAt === "string" && Date.parse(patch.remindAt) <= Date.now()) {
+					delete patch.remindAt;
+				}
 				if (patch.title !== undefined) {
 					latest.current.title = patch.title;
 					setTitle(patch.title);
@@ -246,6 +301,7 @@ function Editor({ note }: { note: NoteType }) {
 					setBody(patch.body);
 				}
 				if (patch.pinned !== undefined) setPinned(patch.pinned);
+				if (patch.remindAt !== undefined) setRemindAt(patch.remindAt);
 				if (patch.images !== undefined) {
 					latest.current.images = patch.images;
 					setImages(patch.images);
@@ -302,9 +358,9 @@ function Editor({ note }: { note: NoteType }) {
 							type="button"
 							aria-label="Add image"
 							onClick={() => picker.current?.click()}
-							className="rounded-card px-2 py-1 text-muted hover:bg-surface-hover hover:text-text"
+							className="flex size-8 items-center justify-center rounded-card text-muted hover:bg-surface-hover hover:text-text"
 						>
-							🖼
+							<ImageIcon />
 						</button>
 						<input
 							ref={picker}
@@ -319,14 +375,29 @@ function Editor({ note }: { note: NoteType }) {
 						/>
 						<button
 							type="button"
+							aria-label={
+								remindAt === null
+									? "Reminder"
+									: `Reminder, ${new Date(remindAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`
+							}
+							aria-haspopup="dialog"
+							onClick={() => setReminding(true)}
+							className={`flex size-8 items-center justify-center rounded-card hover:bg-surface-hover ${
+								remindAt === null ? "text-muted hover:text-text" : "text-accent"
+							}`}
+						>
+							<CalendarIcon />
+						</button>
+						<button
+							type="button"
 							aria-label={pinned ? "Unpin" : "Pin"}
 							aria-pressed={pinned}
 							onClick={togglePin}
-							className={`rounded-card px-2 py-1 hover:bg-surface-hover ${
+							className={`flex size-8 items-center justify-center rounded-card hover:bg-surface-hover ${
 								pinned ? "text-accent" : "text-muted"
 							}`}
 						>
-							{pinned ? "★" : "☆"}
+							<PinIcon filled={pinned} />
 						</button>
 						<Menu
 							label="Note actions"
@@ -393,6 +464,17 @@ function Editor({ note }: { note: NoteType }) {
 					</div>
 				)}
 			</main>
+
+			{/* Beside the page, not inside it: a paste or a dropped file in here
+			    must never reach the note's own handlers. */}
+			{reminding && (
+				<ReminderDialog
+					remindAt={remindAt}
+					onSave={setReminder}
+					onRemove={() => setReminder(null)}
+					onClose={() => setReminding(false)}
+				/>
+			)}
 		</>
 	);
 }

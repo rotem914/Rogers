@@ -45,12 +45,12 @@ Rogers/
 ├── worker-configuration.d.ts   # generated; rerun npm run cf-typegen after wrangler.json changes
 ├── migrations/            # D1 migrations, applied local and remote; additive only
 ├── src/
-│   ├── api/               # the Worker: projects, tabs, notes, images (upload and serve), rows, http
+│   ├── api/               # the Worker: projects, tabs, notes, reminders, images (upload and serve), rows, http
 │   ├── web/               # the SPA
 │   │   ├── pages/         # one file per address: Home, Project, Note
-│   │   ├── components/    # TopBar, Logo, ProjectTile, EmojiPicker, TabStrip, NoteRow, Composer, Menu, Feedback, ImageStrip, AutoGrowTextarea
+│   │   ├── components/    # TopBar, Logo, ProjectTile, EmojiPicker, TabStrip, NoteRow, Composer, Menu, Feedback, ImageStrip, AutoGrowTextarea, ReminderDialog, ReminderCards, Icons
 │   │   ├── platform/      # api-client, session expiry, web-or-tauri shim
-│   │   ├── lib/           # useApi, the read hook; autosave.ts, the one-in-flight saver; upload.ts, pictures in; reorder.ts, the shared drag helpers; emoji.ts, where an emoji's picture lives
+│   │   ├── lib/           # useApi, the read hook; autosave.ts, the one-in-flight saver; upload.ts, pictures in; reorder.ts, the shared drag helpers; emoji.ts, where an emoji's picture lives; reminders.ts, the clock that shows a due reminder and keeps the open cards; leave.ts, the work a screen finishes before a link from outside it navigates
 │   │   └── styles/        # tokens.css, the whole palette; fonts/, the Google Sans files and their licence
 │   └── shared/            # types both sides import
 ├── public/                # served as-is: manifest.webmanifest, sw.js (offline page only), offline.html, icons/, emoji/ (OpenMoji SVGs, index.json, LICENSE.txt)
@@ -87,6 +87,8 @@ anything.
 | API | `src/api/*`, `wrangler.json` | The Worker. Every route lives under `/api`; `run_worker_first` sends those to the Worker before the assets. |
 | Web | `src/web/pages/*`, `src/web/components/*`, `index.html` | The screens. Any address that is not `/api/*` returns the app shell. |
 | Saving | `src/web/lib/autosave.ts` | The only code that saves a note's text and pictures. One request in flight per note, later edits coalesced, answers never written back into the editor, unsaved text parked on dispose and on pagehide, keepalive only when the page is going away. Both the composer and the note page go through it; nothing else may PATCH a note's title, body or images. A row's pin, mark and archive PATCH the note from `NoteRow.tsx`, and a move to another tab PATCHes its `tabId` from `Project.tsx`; none of them touch those three fields. |
+| Reminders | `src/api/reminders.ts`, `src/web/lib/reminders.ts`, `src/web/components/ReminderDialog.tsx`, `src/web/components/ReminderCards.tsx` | A note's reminder time is set and removed by the note page through the saver, in the note's own PATCH, beside the pin. The clock in `lib/reminders.ts` is started once by `App.tsx` and is the only code that shows a notification: it claims a due reminder at the Worker first, and the claim moves it from waiting to shown without touching `updated_at`. A shown one is a card in `ReminderCards.tsx`, drawn once by `App.tsx` on every screen until closed. Both decisions of 2026-11-29. |
+| Leaving | `src/web/lib/leave.ts` | The note page registers what it finishes before it is left: pictures, the save, an empty note discarded. Anything that navigates from outside a screen, a reminder card today, calls `beforeLeaving` first; a link that skips it walks past the save. |
 | Platform | `src/web/platform/*` | Where the API lives, what an expired Access session looks like, and web versus Tauri. Every request goes through `api-client.ts`; no screen calls `fetch` itself. |
 | Look | `src/web/styles/tokens.css`, `src/web/index.css`, `src/web/styles/fonts/` | The palette and the base sheet. A raw hex anywhere else is a bug. The fonts are served by Rogers itself, never from Google; `OFL.txt` and `TRADEMARKS.txt` must stay beside them, since shipping the licence is the condition for using the typeface. |
 | Shared | `src/shared/*` | Types both sides import. One definition only; never a second copy under api or web. |

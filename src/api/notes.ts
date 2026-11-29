@@ -228,6 +228,7 @@ projectNotes.post("/", async (c) => {
 			body: text,
 			images: [],
 			pinnedAt: null,
+			remindAt: null,
 			createdAt: now,
 			updatedAt: now,
 		},
@@ -393,6 +394,18 @@ notes.patch("/:id", async (c) => {
 		   cannot take part in losing text the way a full assignment could. */
 		assignments.push("checked = ?");
 		values.push(body.checked ? 1 : 0);
+	}
+
+	if (body !== null && "remindAt" in body) {
+		const when = body.remindAt;
+		/* A moment or null, and nothing else about the note. Stored in the one
+		   canonical form, so the claim that later clears it can compare text
+		   with text. A time already past is accepted: it is simply due. */
+		if (when !== null && (typeof when !== "string" || Number.isNaN(Date.parse(when)))) {
+			return c.json<ApiErrorBody>({ error: "A reminder is a date and time." }, 400);
+		}
+		assignments.push("remind_at = ?");
+		values.push(when === null ? null : new Date(when).toISOString());
 	}
 
 	if (body !== null && "tabId" in body) {

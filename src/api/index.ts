@@ -8,6 +8,7 @@ import { projects } from "./projects";
 import { notes, projectNotes } from "./notes";
 import { projectTabs } from "./tabs";
 import { images } from "./images";
+import { reminders } from "./reminders";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -17,6 +18,7 @@ app.route("/api/projects", projects);
 app.route("/api/projects/:projectId/notes", projectNotes);
 app.route("/api/projects/:projectId/tabs", projectTabs);
 app.route("/api/notes", notes);
+app.route("/api/reminders", reminders);
 app.route("/api", images);
 
 /* Every failure answers JSON, without exception.

@@ -5,6 +5,7 @@
  * keyboard is never left stranded. */
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { DotsIcon } from "./Icons";
 
 export type MenuItem = {
 	label: string;
@@ -65,9 +66,9 @@ export function Menu({
 					event.stopPropagation();
 					setOpen((value) => !value);
 				}}
-				className="rounded-card px-2 py-1 text-muted hover:bg-surface-hover hover:text-text"
+				className="flex size-8 items-center justify-center rounded-card text-muted hover:bg-surface-hover hover:text-text"
 			>
-				{children ?? "⋯"}
+				{children ?? <DotsIcon />}
 			</button>
 
 			{open && (

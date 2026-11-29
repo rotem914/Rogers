@@ -50,6 +50,14 @@ export type NoteRow = {
 	checked: number | null;
 	/** Where the row sits in its section of the list. Null means never dragged. */
 	position: number | null;
+	/**
+	 * When the reminder is due. Null means none. Missing on a list row: the
+	 * list query names its columns and does not ask for this one, so a project
+	 * page never depends on it.
+	 */
+	remind_at?: string | null;
+	/** When its reminder was shown and not closed yet. Null means no card. Missing on a list row too. */
+	reminded_at?: string | null;
 	created_at: string;
 	updated_at: string;
 	archived_at: string | null;
@@ -88,6 +96,7 @@ export function toNote(row: NoteRow): Note {
 		body: row.body,
 		images: parseImages(row.images),
 		pinnedAt: row.pinned_at,
+		remindAt: row.remind_at ?? null,
 		createdAt: row.created_at,
 		updatedAt: row.updated_at,
 	};
