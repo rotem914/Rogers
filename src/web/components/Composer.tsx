@@ -10,11 +10,13 @@
  * uploaded at once; the note keeps their keys. */
 
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { flushSync } from "react-dom";
 import type { CreateNoteBody, Note } from "../../shared/types";
 import { apiFetch } from "../platform/api-client";
 import { onSessionExpired, parkDraft, takeParkedDraft } from "../platform/session";
 import { NoteSaver, type SaveStatus } from "../lib/autosave";
 import { UndoStack, undoShortcut } from "../lib/undo";
+import { blank, moveSelection, onDirectionKeys } from "../lib/direction";
 import { ACCEPT_ATTRIBUTE, imageFiles, uploadImage } from "../lib/upload";
 import { AutoGrowTextarea } from "./AutoGrowTextarea";
 import { ImageStrip } from "./ImageStrip";
@@ -66,6 +68,7 @@ export function Composer({
 
 	const root = useRef<HTMLDivElement>(null);
 	const titleField = useRef<HTMLInputElement>(null);
+	const bodyField = useRef<HTMLTextAreaElement>(null);
 	const picker = useRef<HTMLInputElement>(null);
 
 	/* The draft's identity. The id is made here, before anything is sent, so a
@@ -230,8 +233,8 @@ export function Composer({
 	const close = useCallback(async () => {
 		await Promise.all(uploads.current);
 		const empty = () =>
-			latest.current.title.trim() === "" &&
-			latest.current.body.trim() === "" &&
+			blank(latest.current.title) &&
+			blank(latest.current.body) &&
 			latest.current.images.length === 0;
 		let saver = saverRef.current;
 		if (saver === null && !empty()) saver = await ensureCreated();
@@ -278,6 +281,25 @@ export function Composer({
 		// No dependency list: `travel` is a fresh closure every render, so the
 		// listeners re-register on each one, the same bargain the note page makes.
 	});
+
+	/* The right Ctrl+Shift pushes the caret's line, or every selected one, right
+	   and the left one pushes them left, the same as on the note page: through
+	   `change`, as an undo step of its own. */
+	useEffect(() =>
+		onDirectionKeys((direction) => {
+			const focused = document.activeElement;
+			const write = (patch: { title?: string; body?: string }) => {
+				flushSync(() => change(patch, false));
+				const { title, body, images } = latest.current;
+				undo.record({ title, body, images });
+			};
+			if (focused !== null && focused === titleField.current) {
+				moveSelection(titleField.current, direction, (text) => write({ title: text }));
+			} else if (focused !== null && focused === bodyField.current) {
+				moveSelection(bodyField.current, direction, (text) => write({ body: text }));
+			}
+		}),
+	);
 
 	/* If the login expires mid-sentence, park the text before the reload. With a
 	   note on the server it is parked under that note; without one, the draft
@@ -416,6 +438,7 @@ export function Composer({
 
 			<div className="px-4 py-2">
 				<AutoGrowTextarea
+					ref={bodyField}
 					value={body}
 					placeholder="Take a note…"
 					aria-label="Note"

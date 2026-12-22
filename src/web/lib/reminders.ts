@@ -31,6 +31,7 @@ import type {
 	ShownReminder,
 } from "../../shared/types";
 import { apiFetch } from "../platform/api-client";
+import { blank } from "./direction";
 
 /** How often the list is held against the clock, with no request sent. This is
     what catches a reminder after the computer slept through its timer. */
@@ -104,8 +105,8 @@ export function cardIsNew(card: ShownReminder): boolean {
 /** What a reminder says: the note's title, or its first line without one.
     Empty for a note with neither; each caller has its own words for that. */
 export function reminderLabel(note: { title: string; preview: string }): string {
-	const firstLine = note.preview.split("\n").find((line) => line.trim() !== "") ?? "";
-	return note.title.trim() || firstLine.trim();
+	const firstLine = note.preview.split("\n").find((line) => !blank(line)) ?? "";
+	return blank(note.title) ? firstLine.trim() : note.title.trim();
 }
 
 /** The Worker's list of cards replaces this window's, minus any closed here. */

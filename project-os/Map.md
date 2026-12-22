@@ -50,7 +50,7 @@ Rogers/
 │   │   ├── pages/         # one file per address: Home, Project, Note
 │   │   ├── components/    # TopBar, Logo, ProjectTile, EmojiPicker, TabStrip, NoteRow, Composer, Menu, Feedback, ImageStrip, AutoGrowTextarea, ReminderDialog, ReminderCards, Icons
 │   │   ├── platform/      # api-client, session expiry, web-or-tauri shim
-│   │   ├── lib/           # useApi, the read hook; autosave.ts, the one-in-flight saver; upload.ts, pictures in; reorder.ts, the shared drag helpers; emoji.ts, where an emoji's picture lives; reminders.ts, the clock that shows a due reminder and keeps the open cards; leave.ts, the work a screen finishes before a link from outside it navigates
+│   │   ├── lib/           # useApi, the read hook; autosave.ts, the one-in-flight saver; upload.ts, pictures in; reorder.ts, the shared drag helpers; emoji.ts, where an emoji's picture lives; reminders.ts, the clock that shows a due reminder and keeps the open cards; leave.ts, the work a screen finishes before a link from outside it navigates; direction.ts, the keys that push a line right or left
 │   │   └── styles/        # tokens.css, the whole palette; fonts/, the Google Sans files and their licence
 │   └── shared/            # types both sides import
 ├── public/                # served as-is: manifest.webmanifest, sw.js (offline page only), offline.html, icons/, emoji/ (OpenMoji SVGs, index.json, LICENSE.txt)

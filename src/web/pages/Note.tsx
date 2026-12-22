@@ -16,6 +16,7 @@ import { apiFetch } from "../platform/api-client";
 import { onSessionExpired, takeParkedDraft } from "../platform/session";
 import { NoteSaver, draftKey, type SaveStatus } from "../lib/autosave";
 import { UndoStack, undoShortcut } from "../lib/undo";
+import { blank, moveSelection, onDirectionKeys, unmarked } from "../lib/direction";
 import { useApi } from "../lib/useApi";
 import { TopBar } from "../components/TopBar";
 import { AutoGrowTextarea } from "../components/AutoGrowTextarea";
@@ -88,6 +89,7 @@ function Editor({ note }: { note: NoteType }) {
 
 	const saver = useRef<NoteSaver | null>(null);
 	const picker = useRef<HTMLInputElement>(null);
+	const titleField = useRef<HTMLInputElement>(null);
 	const field = useRef<HTMLTextAreaElement>(null);
 	const latest = useRef({ title: note.title, body: note.body, images: note.images });
 	const [undo] = useState(
@@ -212,6 +214,25 @@ function Editor({ note }: { note: NoteType }) {
 		return () => document.removeEventListener("keydown", onKey);
 	});
 
+	/* The right Ctrl+Shift pushes the caret's line right and the left one pushes
+	   it left, or every selected line, in the title or in the note, whichever
+	   holds the caret. The new text goes in through `change`, saved like typing, and is an
+	   undo step of its own rather than part of the typing before it. */
+	useEffect(() =>
+		onDirectionKeys((direction) => {
+			const focused = document.activeElement;
+			const write = (patch: UpdateNoteBody) => {
+				flushSync(() => change(patch, false));
+				undo.record({ ...latest.current });
+			};
+			if (focused !== null && focused === titleField.current) {
+				moveSelection(titleField.current, direction, (text) => write({ title: text }));
+			} else if (focused !== null && focused === field.current) {
+				moveSelection(field.current, direction, (text) => write({ body: text }));
+			}
+		}),
+	);
+
 	/* A click on the bare page below the text opens a new line at its end, with
 	   the caret on it. A last line that is already empty is reused, so clicking
 	   twice does not stack blank lines. The bar, the pictures, the menus and
@@ -227,7 +248,9 @@ function Editor({ note }: { note: NoteType }) {
 			if (event.clientY <= el.getBoundingClientRect().bottom) return;
 			event.preventDefault();
 			const text = latest.current.body;
-			if (text !== "" && !text.endsWith("\n")) flushSync(() => change({ body: `${text}\n` }));
+			/* A line holding only a direction mark is empty to the eye, so it is reused too. */
+			const seen = unmarked(text);
+			if (seen !== "" && !seen.endsWith("\n")) flushSync(() => change({ body: `${text}\n` }));
 			el.focus({ preventScroll: true });
 			el.setSelectionRange(el.value.length, el.value.length);
 		}
@@ -244,8 +267,8 @@ function Editor({ note }: { note: NoteType }) {
 		await Promise.all(uploads.current);
 		await flush();
 		const empty =
-			latest.current.title.trim() === "" &&
-			latest.current.body.trim() === "" &&
+			blank(latest.current.title) &&
+			blank(latest.current.body) &&
 			latest.current.images.length === 0 &&
 			remindAt === null;
 		if (empty) {
@@ -434,6 +457,7 @@ function Editor({ note }: { note: NoteType }) {
 				{/* The text reads in a narrow column; the pictures keep the full width. */}
 				<div className="mx-auto w-full max-w-[720px]">
 					<input
+						ref={titleField}
 						value={title}
 						dir="auto"
 						placeholder="Title"

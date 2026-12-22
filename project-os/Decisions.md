@@ -76,6 +76,8 @@ task touches. A line in _italics_ means part of that entry no longer holds.
 - 2026-10-22 · A project's emoji is an OpenMoji code point, served by Rogers itself
 - _2026-11-29 · A reminder is shown by an open Rogers window, which claims it first_ (a window that may not notify, and the refusal to save there: replaced by the entry below)
 - 2026-11-29 · A shown reminder stays as a card in every window until it is closed
+- _2026-12-22 · A line's direction is an invisible mark in the text, turned with Ctrl+Alt and Ctrl+Shift_ (the keys only: replaced by the entry below)
+- 2026-12-23 · The side of Ctrl+Shift is the side the line goes to
 
 ---
 
@@ -864,3 +866,62 @@ lowest card on a mid-width window. In a browser that blocks notifications a
 card arrives three seconds after its time. Revisit the corner if the cards get
 in the way, and option 1 of the earlier decision if reminders must arrive with
 Rogers closed.
+
+## 2026-12-22 · A line's direction is an invisible mark in the text, turned with Ctrl+Alt and Ctrl+Shift
+
+### Context
+A line in a note takes its side from its first letter. Rotem wanted to overrule
+that from the keyboard, for the line he stands on or for several selected. A
+note's body is plain text, with nowhere to keep a setting per line.
+
+### Options
+1. An invisible direction mark at the start of the line, inside the text.
+2. A new column holding a side per line, kept in step with every edit.
+3. One side for the whole note.
+
+And for the keys: Alt+Shift and Ctrl+Shift on selected text only, his answer of
+2026-12-09, or Ctrl+Alt and Ctrl+Shift on the caret's line too, his words of
+2026-12-22.
+
+### Decision
+Option 1, by the assistant: the mark is text, so the one saver, the undo and the
+list carry it with no schema change. Ctrl+Alt is right and Ctrl+Shift is left,
+on the caret's line or every selected one. Rotem named the two pairs; which one
+is right was read from his mapping of 2026-12-09, where Ctrl+Shift was left.
+Alt+Shift was dropped: Windows switches the keyboard language with it, so once
+the caret alone counts, every switch would throw the line across.
+
+### Consequences
+A note copied out of Rogers carries its marks along, unseen. Backspace at the
+start of a turned line removes the mark first. Anything that asks whether a
+title or a body is empty uses `blank` from `lib/direction.ts`, never `trim`,
+or a note holding only a mark would never be discarded. A search added later
+has to ignore the marks. Revisit if notes ever hold rich text, where a side
+belongs to the paragraph itself.
+
+## 2026-12-23 · The side of Ctrl+Shift is the side the line goes to
+
+### Context
+The decision of 2026-12-22 put right on Ctrl+Alt and left on Ctrl+Shift. Rotem
+rejected it on sight: most programs already have a pair for this, and he wants
+that one.
+
+### Options
+1. Ctrl+Alt for right, Ctrl+Shift for left, as built the day before.
+2. The Windows pair: right Ctrl+Shift for right, left Ctrl+Shift for left.
+3. The same, but only when the Ctrl is on that side too.
+
+### Decision
+Option 2, by Rotem. The assistant's call inside it: the Shift alone decides the
+side, with either Ctrl, as Windows itself reads the pair, so a keyboard with no
+right Ctrl can still push right.
+
+This replaces the key mapping of "A line's direction is an invisible mark in the
+text, turned with Ctrl+Alt and Ctrl+Shift". The mark, the caret's line counting
+without a selection, and Alt+Shift staying out of it all still hold.
+
+### Consequences
+Nothing else in Rogers may use a bare Ctrl+Shift. A key sent without a side,
+which a remapping tool can do, counts as the left one. Chrome turns the whole
+field on the same pair on a Windows with a Hebrew keyboard; the lines are drawn
+each by its own first letter, so that shows nowhere, and it must stay so.

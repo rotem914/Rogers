@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { Note, NotePreview, UpdateNoteBody } from "../../shared/types";
 import { apiFetch } from "../platform/api-client";
+import { blank } from "../lib/direction";
 import { ImageStrip } from "./ImageStrip";
 
 /** The popup's own width, `w-36`, so it can be kept inside the row. */
@@ -27,8 +28,8 @@ export function NoteRow({
 	/** The list refetches after a pin or an archive. */
 	onChanged: () => void;
 }) {
-	const untitled = note.title.trim() === "";
-	const empty = untitled && note.preview.trim() === "";
+	const untitled = blank(note.title);
+	const empty = untitled && blank(note.preview);
 	const pinned = note.pinnedAt !== null;
 
 	/* The mark, held here as well as on the server so the box answers the click
@@ -127,7 +128,7 @@ export function NoteRow({
 				<span className="bidi block break-words text-lg font-medium">{note.title}</span>
 			)}
 
-			{note.preview.trim() !== "" && (
+			{!blank(note.preview) && (
 				/* Three lines at most, so one long note cannot push the rest of the
 				   list off the screen. No `block` here on purpose: line-clamp needs
 				   display:-webkit-box and Tailwind emits .block afterwards, which
@@ -147,7 +148,7 @@ export function NoteRow({
 			)}
 
 			{note.images.length > 0 && (
-				<div className={untitled && note.preview.trim() === "" ? "" : "mt-2"}>
+				<div className={untitled && blank(note.preview) ? "" : "mt-2"}>
 					<ImageStrip keys={note.images} size="sm" />
 				</div>
 			)}
